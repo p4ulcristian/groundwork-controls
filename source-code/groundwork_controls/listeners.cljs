@@ -83,7 +83,7 @@
 
 (defn- stop! []
   (when-let [{:keys [handlers]} @listening]
-    (doseq [[event f] handlers] (js/window.removeEventListener event f true))
+    (doseq [[event f capture?] handlers] (js/window.removeEventListener event f capture?))
     (reset! loop-running nil)
     (reset! listening nil)))
 
@@ -95,21 +95,30 @@
   (navigation/use-zones! zones)
   (when (exists? js/window)
     (stop!)
-    (let [handlers {"keydown"            (fn [^js e]
-                                           (rf/dispatch-sync [:groundwork-controls/-key-down
-                                                              {:keys         (shortcuts/pressed e platform)
-                                                               :repeat?      (.-repeat e)
-                                                               :typing?      (typing? e)
-                                                               :owned        (navigation/owned-directions)
-                                                               :event        e}]))
-                    "keyup"              (fn [^js e] (rf/dispatch-sync [:groundwork-controls/-key-up (shortcuts/typed-key e)]))
-                    "blur"               (fn [_] (rf/dispatch-sync [:groundwork-controls/-let-go-of-everything]))
-                    "pointerdown"        (fn [_] (navigation/pointer-used!))
+    (let [key-down (fn [phase]
+                     (fn [^js e]
+                       (rf/dispatch-sync [:groundwork-controls/-key-down
+                                          {:keys     (shortcuts/pressed e platform)
+                                           :repeat?  (.-repeat e)
+                                           :typing?  (typing? e)
+                                           :owned    (navigation/owned-directions)
+                                           :phase    phase
+                                           :handled? (.-defaultPrevented e)
+                                           :event    e}])))
+          ;; [event f capture?]
+          handlers [;; capture: a component's own listener can't swallow a shortcut first
+                    ["keydown"          (key-down :shortcuts) true]
+                    ;; bubble: a component that took the key (its preventDefault,
+                    ;; or it stopped the key) keeps it; the highlight moves only
+                    ;; when none did
+                    ["keydown"          (key-down :navigation) false]
+                    ["keyup"            (fn [^js e] (rf/dispatch-sync [:groundwork-controls/-key-up (shortcuts/typed-key e)])) true]
+                    ["blur"             (fn [_] (rf/dispatch-sync [:groundwork-controls/-let-go-of-everything])) true]
+                    ["pointerdown"      (fn [_] (navigation/pointer-used!)) true]
                     ;; Tab, a click: the zone remembers where the highlight was
-                    "focusin"            (fn [^js e] (navigation/remember! (.-target e)))
-                    "gamepadconnected"   (fn [_] (when gamepad (run-pad-loop! gamepad)))}]
-      ;; capture: a component's own listener can't swallow a shortcut first
-      (doseq [[event f] handlers] (js/window.addEventListener event f true))
+                    ["focusin"          (fn [^js e] (navigation/remember! (.-target e))) true]
+                    ["gamepadconnected" (fn [_] (when gamepad (run-pad-loop! gamepad))) true]]]
+      (doseq [[event f capture?] handlers] (js/window.addEventListener event f capture?))
       (reset! listening {:handlers handlers})
       (when (and gamepad (first-pad)) (run-pad-loop! gamepad)))))
 

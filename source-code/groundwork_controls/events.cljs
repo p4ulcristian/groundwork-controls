@@ -11,7 +11,14 @@
    in the page's order (:next :previous), presses it (:press) or goes back
    (:back) (groundwork-controls.navigation). A keyboard key the browser
    already does that action with (Tab, Shift+Tab, Enter, Space, Escape) is
-   left to the browser: declared and listed, never done twice."
+   left to the browser: declared and listed, never done twice.
+
+   A keyboard key is heard twice: first (:phase :shortcuts, before any
+   component) only the page's shortcuts run, so no component swallows one;
+   then (:phase :navigation, after the components) the highlight moves,
+   unless a component already took the key (:handled?, its preventDefault):
+   a select's open menu, a search's list, a number's steps keep their
+   arrows without the app marking them. Without :phase, both at once."
   (:require
    [groundwork-controls.navigation :as navigation]
    [groundwork-controls.shortcuts :as shortcuts]
@@ -61,7 +68,9 @@
   (when-let [action (shortcuts/find-action navigation :keyboard keys)]
     (let [text (some #(when (= keys (shortcuts/parse-keys %)) %) (get-in navigation [action :keyboard]))]
       (cond
-        (shortcuts/browsers-own-action? action text) :shown
+        ;; Enter or Space typed into a field is the field's (a form sent, a
+        ;; space typed): the person is typing, not moving, no ring
+        (shortcuts/browsers-own-action? action text) (when-not (and typing? (= :press action)) :shown)
         (directions action)                          (when (and (not (contains? owned action))
                                                                 (or (not typing?) (= action (arrow-keys keys))))
                                                         action)
@@ -70,19 +79,30 @@
 
 (rf/reg-event-fx :groundwork-controls/-key-down
                  ;; a key held down repeats: the highlight moves on, a shortcut runs once
-                 (fn [{:keys [db]} [_ {:keys [keys repeat? typing? owned event]}]]
+                 (fn [{:keys [db]} [_ {:keys [keys repeat? typing? owned event phase handled?]}]]
                    (let [started (get-in db [:groundwork-controls :started])
                          db      (use-device db {:kind :keyboard})]
                      (if-let [shortcut (shortcuts/find-by-keys (:shortcuts started) (page-name db) keys typing?)]
-                       (if repeat?
-                         {:db db :fx [[:groundwork-controls/-prevent-default event]]}
-                         (run-shortcut db shortcut [:key (:key keys)] event))
+                       (cond
+                         ;; it ran when the key was first heard
+                         (= phase :navigation) {:db db}
+                         repeat?               {:db db :fx [[:groundwork-controls/-prevent-default event]]}
+                         :else                 (run-shortcut db shortcut [:key (:key keys)] event))
                        (let [action (keyboard-action (:navigation started) keys typing? owned)]
                          (cond
-                           (nil? action)    {:db db}
-                           (= :shown action) {:db db :fx [[:groundwork-controls/-navigate [:shown :keyboard]]]}
-                           :else            {:db db :fx [[:groundwork-controls/-prevent-default event]
-                                                         [:groundwork-controls/-navigate [action :keyboard]]]}))))))
+                           (nil? action)              {:db db}
+                           ;; the browser does it (Tab, Escape): the ring shows it,
+                           ;; heard first, so a component that keeps the key
+                           ;; (a dialog's own Tab) still shows it
+                           (= :shown action)          (if (= phase :navigation)
+                                                        {:db db}
+                                                        {:db db :fx [[:groundwork-controls/-navigate [:shown :keyboard]]]})
+                           ;; the highlight moves once the components had the key;
+                           ;; one that took it keeps it
+                           (or (= phase :shortcuts)
+                               handled?)              {:db db}
+                           :else                      {:db db :fx [[:groundwork-controls/-prevent-default event]
+                                                                   [:groundwork-controls/-navigate [action :keyboard]]]}))))))
 
 (rf/reg-event-fx :groundwork-controls/-button-down
                  (fn [{:keys [db]} [_ button family]]

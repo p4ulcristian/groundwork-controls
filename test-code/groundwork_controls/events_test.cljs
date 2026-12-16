@@ -44,9 +44,10 @@
                                                  :navigation     navigation-on
                                                  :gamepad        {:deadzone 0.5 :first-repeat-ms 380 :repeat-ms 140}}]))
 
-(defn- key! [text & {:keys [typing? owned repeat?]}]
+(defn- key! [text & {:keys [typing? owned repeat? phase handled?]}]
   (rf/dispatch-sync [:groundwork-controls/-key-down {:keys (shortcuts/parse-keys text) :repeat? (boolean repeat?)
                                                      :typing? (boolean typing?) :owned (or owned #{})
+                                                     :phase phase :handled? (boolean handled?)
                                                      :event nil}]))
 
 (defn- button! [button family] (rf/dispatch-sync [:groundwork-controls/-button-down button family]))
@@ -137,6 +138,41 @@
     (swap! rf-db/app-db assoc-in [:groundwork-controls :started :navigation :next :gamepad] [:right-bumper])
     (button! :right-bumper :xbox)
     (is (= [[:next :gamepad]] @navigated))))
+
+(deftest enter-or-space-typed-into-a-field-shows-no-ring
+  (start! flex-and-labs :flex/orders :other)
+  (key! "Enter" :typing? true)
+  (key! "Space" :typing? true)
+  (is (= [] @navigated) "typing: a form sent, a space typed, no ring")
+  (key! "Escape" :typing? true)
+  (key! "Space")
+  (is (= [[:shown :keyboard] [:shown :keyboard]] @navigated)
+      "Escape out of a field, and Space on a button, still show it"))
+
+(deftest a-component-that-took-the-key-keeps-it
+  (testing "heard first, before the components: shortcuts and the ring, never a move"
+    (start! flex-and-labs :flex/orders :other)
+    (key! "ArrowDown" :phase :shortcuts)
+    (key! "Tab" :phase :shortcuts)
+    (is (= [[:shown :keyboard]] @navigated) "the arrow waits for the components; Tab's ring shows at once"))
+  (testing "heard after the components: the highlight moves unless one took the key"
+    (reset! navigated [])
+    (key! "ArrowDown" :phase :navigation :handled? true)
+    (key! "ArrowUp" :phase :navigation :typing? true :owned #{:left :right} :handled? true)
+    (is (= [] @navigated) "a select's open menu, a search's list keep their arrows")
+    (key! "ArrowDown" :phase :navigation)
+    (key! "Tab" :phase :navigation)
+    (is (= [[:down :keyboard]] @navigated) "none took it: it moves; Tab's ring was shown already")))
+
+(deftest a-shortcut-runs-once-across-both-hearings
+  (start! flex-and-labs :flex/orders :other)
+  (async done
+    (steps (fn []
+             (is (= [[:flex/search]] @heard) "run when first heard, not again after the components")
+             (is (= [] @navigated))
+             (done))
+           #(key! "Mod+S" :phase :shortcuts)
+           #(key! "Mod+S" :phase :navigation :handled? true))))
 
 (deftest a-hold-is-told-down-and-up
   (async done

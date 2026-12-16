@@ -128,10 +128,10 @@
 (def ^:private owns-all-arrows
   "What keeps all four arrows (a textarea: only while its cursor has a
    line or a side to go to): a multi-line field, a slider, lists and
-   grids, a canvas, and what the app marks. Not a closed select: the
-   arrows would open it or change its value; the arrows move past it, and
-   Space or Enter (a pad's press) opens it."
-  "textarea, [contenteditable=''], [contenteditable=true], canvas, [role=listbox], [role=menu], [role=menubar], [role=grid], [role=tree], [role=spinbutton], [role=combobox], [data-controls-own-arrows]")
+   grids, a canvas, an open combobox, and what the app marks. Not a closed
+   select or combobox: the arrows would open it or change its value; the
+   arrows move past it, and Space or Enter (a pad's press) opens it."
+  "textarea, [contenteditable=''], [contenteditable=true], canvas, [role=listbox], [role=menu], [role=menubar], [role=grid], [role=tree], [role=spinbutton], [role=combobox][aria-expanded=true], [data-controls-own-arrows]")
 
 (def ^:private slider "input[type=range], [role=slider]")
 

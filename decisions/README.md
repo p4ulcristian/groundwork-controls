@@ -16,3 +16,4 @@ One file per decision: `YYYY-MM-DD-what-we-decided.md`. The title is the decisio
 - [A scrolling box that holds controls is not a stop](2026-12-16-a-scrolling-box-is-not-a-stop.md) (v0.1.13)
 - [No jumping over what stands in front; a notes box lets go](2026-12-16-no-jumping-over-what-stands-in-front.md) (v0.1.14)
 - [A zone inside a zone](2026-12-16-a-zone-inside-a-zone.md) (v0.1.15)
+- [A component that took the key keeps it](2026-12-16-a-component-that-took-the-key-keeps-it.md) (v0.1.16)
