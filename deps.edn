@@ -10,9 +10,9 @@
   ;; re-frame's (its interop); groundwork-controls draws nothing itself
   reagent/reagent   {:mvn/version "2.0.1"}
   ;; the start's settings checked by their shapes
-  metosin/malli     {:mvn/version "0.20.3"}}
+  metosin/malli     {:mvn/version "0.20.4"}}
 
  :aliases
  {;; the tests, through shadow-cljs:  npm install && npx shadow-cljs compile test
   :cljs {:extra-paths ["test-code"]
-         :extra-deps  {thheller/shadow-cljs {:mvn/version "3.5.7"}}}}}
+         :extra-deps  {thheller/shadow-cljs {:mvn/version "3.7.1"}}}}}
