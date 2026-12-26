@@ -87,12 +87,15 @@
 (defn check-settings
   "Returns the settings; throws {:type :groundwork-controls/bad-settings
    :errors …} with every problem at once, the shortcuts' together under
-   :shortcuts."
+   :shortcuts. In a development build and the tests: the settings are
+   written in the app's code, so a release has nothing new to find, and
+   looking took a slow phone 0.2 s of each start."
   [settings]
-  (let [errors (if-let [explanation (malli/explain settings-shape settings)]
-                 (malli-error/humanize explanation)
-                 (when-let [problems (shortcuts/find-problems (:shortcuts settings) (:navigation settings))]
-                   {:shortcuts problems}))]
+  (let [errors (when ^boolean goog.DEBUG
+                 (if-let [explanation (malli/explain settings-shape settings)]
+                   (malli-error/humanize explanation)
+                   (when-let [problems (shortcuts/find-problems (:shortcuts settings) (:navigation settings))]
+                     {:shortcuts problems})))]
     (when errors
       (throw (ex-info (str "The settings have problems: " (pr-str errors))
                       {:type :groundwork-controls/bad-settings :errors errors}))))
